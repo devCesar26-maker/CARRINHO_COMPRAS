@@ -20,6 +20,6 @@ Atividade prática de Programação Orientada a Objetos implementando interfaces
 ## Compilação e Execução
 
 ```bash
-g++ mian.cpp -o main
+g++ main.cpp -o main
 ./main
 ```
