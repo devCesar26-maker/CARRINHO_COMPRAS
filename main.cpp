@@ -70,15 +70,12 @@ protected:
         return soma;
     }
 
-    int getQuantidadeRegistrosItens() const {
-        return static_cast<int>(produtos.size());
-    }
-
-    bool produtoExiste(const string& nome) const {
+    long long getTotalUnidades() const {
+        long long soma = 0;
         for (size_t i = 0; i < produtos.size(); i++) {
-            if (produtos[i].nome == nome) return true;
+            soma += produtos[i].qtd;
         }
-        return false;
+        return soma;
     }
 
     void registrarHistorico(const string& evento) {
@@ -135,7 +132,7 @@ protected:
 
     void exibirDadosBase() const {
         cout << "Codigo: " << codigo << " | Cliente: " << cliente << endl;
-        cout << "Itens no carrinho (" << itens.size() << "):" << endl;
+        cout << "Itens no carrinho (" << getTotalUnidades() << " un.):" << endl;
         if (itens.empty()) {
             cout << "  (Nenhum item adicionado)" << endl;
         } else {
@@ -157,6 +154,10 @@ public:
     string getCodigo() const { return codigo; }
     string getCliente() const { return cliente; }
     string getUltimaMensagem() const { return ultimaMensagem; }
+
+    virtual bool podeAdicionar() {
+        return true;
+    }
 
     virtual bool adicionarItem(string nome, double preco, int qtd) override = 0;
 
@@ -181,6 +182,42 @@ public:
         setMensagem("Produto nao encontrado no carrinho.");
         registrarHistorico("Falha ao remover item '" + nome + "': produto nao encontrado.");
         return false;
+    }
+
+    int getQuantidadeProduto(const string& nome) const {
+        for (size_t i = 0; i < produtos.size(); i++) {
+            if (produtos[i].nome == nome) {
+                return produtos[i].qtd;
+            }
+        }
+        return 0;
+    }
+
+    bool removerQuantidade(string nome, int qtd) {
+        for (size_t i = 0; i < produtos.size(); i++) {
+            if (produtos[i].nome == nome) {
+                if (qtd <= 0 || qtd > produtos[i].qtd) {
+                    string msg = "Quantidade invalida: informe de 1 ate " + to_string(produtos[i].qtd) + ".";
+                    setMensagem(msg);
+                    registrarHistorico("Falha ao remover '" + nome + "': " + msg);
+                    return false;
+                }
+
+                if (qtd == produtos[i].qtd) {
+                    return removerItem(nome);
+                }
+
+                double subtotal = produtos[i].preco * qtd;
+                produtos[i].qtd -= qtd;
+                atualizarEstado();
+                registrarHistorico("Quantidade removida: " + nome + " (-" + to_string(qtd) +
+                                   ", -R$ " + formatarMoeda(subtotal) + ").");
+                setMensagem("Quantidade removida com sucesso (restam " + to_string(produtos[i].qtd) + ").");
+                return true;
+            }
+        }
+
+        return removerItem(nome);
     }
 
     double consultarTotal() override {
@@ -208,6 +245,16 @@ public:
         registrarHistorico("Tipo: Carrinho Comum (Limite de " + to_string(this->limiteItens) + " itens).");
     }
 
+    bool podeAdicionar() override {
+        if (getTotalUnidades() >= limiteItens) {
+            string msg = "Carrinho cheio: limite de " + to_string(limiteItens) + " itens ja atingido.";
+            setMensagem(msg);
+            registrarHistorico("Tentativa de adicionar item bloqueada: " + msg);
+            return false;
+        }
+        return true;
+    }
+
     bool adicionarItem(string nome, double preco, int qtd) override {
         if (!dadosItemValidos(nome, preco, qtd)) {
             setMensagem("Dados invalidos (nome vazio, preco ou quantidade <= 0).");
@@ -215,8 +262,9 @@ public:
             return false;
         }
 
-        if (!produtoExiste(nome) && getQuantidadeRegistrosItens() >= limiteItens) {
-            string msg = "Limite de " + to_string(limiteItens) + " itens atingido.";
+        if (qtd > limiteItens - getTotalUnidades()) {
+            string msg = "Limite de " + to_string(limiteItens) + " itens excedido (no carrinho: " +
+                         to_string(getTotalUnidades()) + ", tentando adicionar: " + to_string(qtd) + ").";
             setMensagem(msg);
             registrarHistorico("Falha ao adicionar '" + nome + "': " + msg);
             return false;
@@ -418,6 +466,11 @@ int main() {
                     break;
                 }
 
+                if (!carrinho->podeAdicionar()) {
+                    cout << "Erro: " << carrinho->getUltimaMensagem() << endl;
+                    break;
+                }
+
                 string nome = lerTexto("Nome do produto: ");
                 double preco = lerDouble("Preco unitario (R$): ");
                 int qtd = lerInteiro("Quantidade: ");
@@ -439,7 +492,17 @@ int main() {
                 }
 
                 string nome = lerTexto("Nome do produto para remover: ");
-                if (carrinho->removerItem(nome)) {
+                int existente = carrinho->getQuantidadeProduto(nome);
+
+                bool removeu;
+                if (existente > 1) {
+                    int qtd = lerInteiro("Quantidade a remover (1 a " + to_string(existente) + "): ");
+                    removeu = carrinho->removerQuantidade(nome, qtd);
+                } else {
+                    removeu = carrinho->removerItem(nome);
+                }
+
+                if (removeu) {
                     cout << carrinho->getUltimaMensagem() << endl;
                 } else {
                     cout << "Erro: " << carrinho->getUltimaMensagem() << endl;
