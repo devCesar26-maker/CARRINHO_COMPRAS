@@ -20,6 +20,6 @@ Atividade prática de Programação Orientada a Objetos implementando interfaces
 ## Compilação e Execução
 
 ```bash
-g++ carrinho.cpp -o carrinho
-./carrinho
+g++ mian.cpp -o main
+./main
 ```
