@@ -70,10 +70,6 @@ protected:
         return soma;
     }
 
-    double getTotal() const {
-        return total;
-    }
-
     int getQuantidadeRegistrosItens() const {
         return static_cast<int>(produtos.size());
     }
@@ -105,6 +101,12 @@ protected:
                 if (produtos[i].preco != preco) {
                     string msg = "Produto '" + nome + "' ja esta no carrinho com outro preco (R$ " +
                                  formatarMoeda(produtos[i].preco) + ").";
+                    setMensagem(msg);
+                    registrarHistorico("Falha ao adicionar: " + msg);
+                    return false;
+                }
+                if (produtos[i].qtd > numeric_limits<int>::max() - qtd) {
+                    string msg = "Quantidade total de '" + nome + "' excede o limite permitido.";
                     setMensagem(msg);
                     registrarHistorico("Falha ao adicionar: " + msg);
                     return false;
@@ -249,8 +251,10 @@ protected:
 
 public:
     CarrinhoPremium(string codigo, string cliente, double taxaDesconto)
-        : Carrinho(codigo, cliente), taxaDesconto(taxaDesconto), descontoAplicado(false) {
-        registrarHistorico("Tipo: Carrinho Premium (Desconto de " + formatarMoeda(taxaDesconto) + "%).");
+        : Carrinho(codigo, cliente),
+          taxaDesconto(taxaDesconto < 0.0 ? 0.0 : (taxaDesconto > 100.0 ? 100.0 : taxaDesconto)),
+          descontoAplicado(false) {
+        registrarHistorico("Tipo: Carrinho Premium (Desconto de " + formatarMoeda(this->taxaDesconto) + "%).");
     }
 
     bool adicionarItem(string nome, double preco, int qtd) override {
@@ -299,36 +303,34 @@ public:
 // FUNCOES AUXILIARES
 
 int lerInteiro(const string& prompt) {
-    int valor;
+    string linha;
     while (true) {
         cout << prompt;
-        if (cin >> valor) {
-            cin.ignore(numeric_limits<streamsize>::max(), '\n');
-            return valor;
-        }
-        if (cin.eof()) {
+        if (!getline(cin, linha)) {
             exit(0);
         }
+        istringstream iss(linha);
+        int valor;
+        if ((iss >> valor) && (iss >> ws).eof()) {
+            return valor;
+        }
         cout << "Entrada invalida! Digite um numero inteiro." << endl;
-        cin.clear();
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
     }
 }
 
 double lerDouble(const string& prompt) {
-    double valor;
+    string linha;
     while (true) {
         cout << prompt;
-        if (cin >> valor) {
-            cin.ignore(numeric_limits<streamsize>::max(), '\n');
-            return valor;
-        }
-        if (cin.eof()) {
+        if (!getline(cin, linha)) {
             exit(0);
         }
+        istringstream iss(linha);
+        double valor;
+        if ((iss >> valor) && (iss >> ws).eof()) {
+            return valor;
+        }
         cout << "Entrada invalida! Digite um valor numerico." << endl;
-        cin.clear();
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
     }
 }
 
